@@ -87,11 +87,18 @@ I need:
 
 Document and insurance numbers are not needed for an answer — keep them out of the chat.
 
-## A rule for your projects' AGENTS.md
+## Rules for your projects' AGENTS.md
 
-Paste into the `AGENTS.md` of any project where you make websites, logos, slides or layouts:
+Paste into the `AGENTS.md` of your projects; the design rule matters where you make websites,
+logos, slides or layouts:
 
 ```markdown
+## Questions and results
+- A question ("how would you…", "why…", "what do you think…") gets an answer in chat; files stay
+  as they are until you are asked to change or write something.
+- Open a finished result meant to be looked at (HTML page, image, PDF) yourself — `open <file>`
+  on macOS — and give the path in addition, not instead.
+
 ## Design
 Before building anything visual (website, logo, slides, layout), show 3–4 different options as
 pictures and wait for a choice. Small fixes need no options.

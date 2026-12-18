@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Subtitles</title>
+<style>
+:root { --bg:#faf8f4; --fg:#1d1b18; --mute:#8a847a; --line:#e6e1d8; --acc:#c2410c; --cur:#fff1c2; --panel:#fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#1b1a18; --fg:#ece8e1; --mute:#8f887d; --line:#34312c; --acc:#f97316; --cur:#3d3420; --panel:#232220; }
+}
+* { box-sizing: border-box; }
+body { margin:0; height:100vh; display:grid; grid-template-rows:auto 1fr; background:var(--bg); color:var(--fg);
+  font:18px/1.5 -apple-system, system-ui, sans-serif; }
+header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 14px; border-bottom:1px solid var(--line); }
+header .help { color:var(--mute); font-size:13px; margin-left:auto; }
+button, select, input { font:inherit; font-size:15px; padding:4px 10px; border:1px solid var(--line); border-radius:6px;
+  background:var(--panel); color:inherit; }
+button { cursor:pointer; }
+#clock { font:600 24px ui-monospace, monospace; min-width:5.5ch; text-align:center; }
+#play { width:3em; }
+main { display:grid; grid-template-columns:1fr minmax(300px, 30%); min-height:0; }
+#cues { overflow:auto; padding:35vh 28px; }
+.cue { display:grid; grid-template-columns:4.5em 1fr; gap:12px; padding:6px 10px; border-radius:6px; }
+.cue .t { color:var(--mute); font:13px ui-monospace, monospace; padding-top:5px; cursor:pointer; user-select:none; }
+.cue .t:hover { color:var(--acc); }
+.cue .x { white-space:pre-line; }
+.cue.cur { background:var(--cur); }
+.cue.asked { box-shadow:inset 3px 0 var(--acc); }
+.cue.flash { outline:2px solid var(--acc); }
+aside { border-left:1px solid var(--line); background:var(--panel); overflow:auto; padding:12px 18px; }
+aside h2 { font-size:14px; color:var(--mute); font-weight:500; margin:4px 0 8px; }
+#own { width:100%; margin-bottom:8px; }
+.q { border-top:1px solid var(--line); padding:10px 0; cursor:pointer; }
+.q .w { font-weight:600; }
+.q .meta { color:var(--mute); font-size:13px; }
+.q .a { margin-top:6px; font-size:15px; }
+.q .wait { color:var(--mute); font-style:italic; }
+.q.new { animation:hl 2s; }
+@keyframes hl { from { background:var(--cur); } }
+#askbtn { position:fixed; display:none; background:var(--acc); color:#fff; border:0; box-shadow:0 2px 8px #0003; }
+#follow { display:none; }
+@media (max-width: 800px) { main { grid-template-columns:1fr; grid-template-rows:1fr 40%; } aside { border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <select id="ep"></select>
+  <button id="play">▶</button>
+  <span id="clock">00:00</span>
+  <button id="back">−2s</button>
+  <button id="fwd">+2s</button>
+  <input id="goto" size="7" placeholder="mm:ss">
+  <input id="search" size="14">
+  <button id="follow"></button>
+  <span class="help"></span>
+</header>
+<main>
+  <div id="cues"></div>
+  <aside>
+    <input id="own">
+    <h2 id="qtitle"></h2>
+    <div id="qs"></div>
+  </aside>
+</main>
+<button id="askbtn"></button>
+<script>
+const T = {
+  en: { search: 'find…', follow: '⤓ back to now', help: 'click a timestamp when that line is on screen · Space pause · ←/→ ±2s · highlight → Enter',
+    own: 'your own question (heard it, not in the subtitles) → Enter', questions: 'Questions', ask: 'Ask ⏎',
+    waiting: 'waiting for the answer…', none: 'No subtitle files in the data folder yet.', goto: 'time on screen now → Enter' },
+  ru: { search: 'найти…', follow: '⤓ к текущей', help: 'клик по времени реплики — синхронизировать · пробел — пауза · ←/→ ±2 с · выделил → Enter',
+    own: 'свой вопрос (услышали, а в субтитрах нет) → Enter', questions: 'Вопросы', ask: 'Спросить ⏎',
+    waiting: 'жду ответ…', none: 'В папке пока нет субтитров.', goto: 'время на экране → Enter' },
+};
+const L = T[new URLSearchParams(location.search).get('ui')] || T[(navigator.languages || [navigator.language]).some(l => /^(ru|uk|be)/.test(l)) ? 'ru' : 'en'];
+const $ = s => document.querySelector(s);
+$('#search').placeholder = L.search; $('#follow').textContent = L.follow; $('.help').textContent = L.help;
+$('#own').placeholder = L.own; $('#qtitle').textContent = L.questions; $('#askbtn').textContent = L.ask; $('#goto').title = L.goto;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const md = s => esc(s.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>')
+  .split('\n').map(l => /^\s*- /.test(l) ? l.replace(/^(\s*)- /, '$1• ') : l).join('<br>');
+const pad = n => String(n).padStart(2, '0');
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60); };
+const parseTime = v => v.trim().split(':').reduce((a, x) => a * 60 + Number(x), 0);
+const api = async (url, opt) => (await fetch(url, opt)).json();
+
+let ep, cues = [], base = 0, startedAt = null, follow = true, curIdx = -1, seen = new Set(), lastSig = '';
+const now = () => startedAt == null ? base : base + (performance.now() - startedAt) / 1000;
+const hasSel = () => getSelection().toString().trim() !== '';
+
+function setTime(t) {
+  base = Math.max(0, t);
+  if (startedAt != null) startedAt = performance.now();
+  setFollow(true); tick(true);
+}
+function toggle() {
+  if (startedAt == null) startedAt = performance.now(); else { base = now(); startedAt = null; }
+  $('#play').textContent = startedAt == null ? '▶' : '⏸';
+}
+function setFollow(on) { follow = on; $('#follow').style.display = on ? 'none' : 'inline-block'; }
+function scrollToCue(i, flash) {
+  const el = $('#c' + i); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1500); }
+}
+function tick(force) {
+  const t = now();
+  $('#clock').textContent = fmt(t);
+  if (ep) localStorage.setItem('t:' + ep, t);
+  let i = -1;
+  for (let k = 0; k < cues.length && cues[k].start <= t; k++) i = k;
+  if (i === curIdx && !force) return;
+  $('.cue.cur')?.classList.remove('cur');
+  curIdx = i;
+  $('#c' + i)?.classList.add('cur');
+  if (follow && !hasSel()) scrollToCue(i);
+}
+
+async function load(name) {
+  ep = name; localStorage.setItem('ep', ep);
+  const qs = new URLSearchParams(location.search); qs.set('ep', ep);
+  history.replaceState(null, '', '?' + qs);
+  cues = await api('/api/subs?ep=' + encodeURIComponent(ep));
+  $('#cues').innerHTML = cues.map((c, i) =>
+    `<div class="cue" id="c${i}" data-i="${i}"><span class="t">${fmt(c.start)}</span><span class="x">${esc(c.text)}</span></div>`).join('');
+  startedAt = null; $('#play').textContent = '▶';
+  base = +localStorage.getItem('t:' + ep) || 0;
+  seen = new Set(); lastSig = ''; curIdx = -1;
+  setFollow(true); tick(true); poll();
+}
+
+async function ask(text, i, time) {
+  text = text.trim().replace(/\s+/g, ' ');
+  if (!text) return;
+  const c = cues[i];
+  await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ep, cue: i, time: time || (c ? fmt(c.start) : fmt(now())), text, line: c ? c.text.replace(/\n/g, ' ') : '' }) });
+  poll();
+}
+function askSelection() {
+  const sel = getSelection(), text = sel.toString();
+  if (!text.trim()) return;
+  const node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  const cue = node.closest('.cue');
+  ask(text, cue ? +cue.dataset.i : curIdx);
+  sel.removeAllRanges(); $('#askbtn').style.display = 'none';
+}
+
+async function poll() {
+  if (!ep) return;
+  const items = await api('/api/state?ep=' + encodeURIComponent(ep));
+  const sig = JSON.stringify(items); if (sig === lastSig) return; lastSig = sig;
+  const asked = new Set(items.map(q => q.cue));
+  document.querySelectorAll('.cue').forEach(el => el.classList.toggle('asked', asked.has(+el.dataset.i)));
+  const key = q => q.id + (q.answer ? '+' : '');
+  $('#qs').innerHTML = items.slice().reverse().map(q => `<div class="q${seen.size && !seen.has(key(q)) ? ' new' : ''}" data-i="${q.cue}">
+      <div class="w">${esc(q.text)}</div>
+      <div class="meta">${esc(q.time)}${q.line ? ' · ' + esc(q.line) : ''}</div>
+      <div class="a">${q.answer ? md(q.answer) : `<span class="wait">${L.waiting}</span>`}</div></div>`).join('');
+  seen = new Set(items.map(key).concat('init'));
+}
+
+$('#ep').onchange = e => load(e.target.value);
+$('#play').onclick = toggle;
+$('#back').onclick = () => setTime(now() - 2);
+$('#fwd').onclick = () => setTime(now() + 2);
+$('#follow').onclick = () => { setFollow(true); tick(true); };
+$('#goto').onkeydown = e => { if (e.key === 'Enter') { setTime(parseTime(e.target.value)); e.target.value = ''; e.target.blur(); } };
+$('#search').onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  const s = e.target.value.trim().toLowerCase(); if (!s) return;
+  const from = +(e.target.dataset.at ?? -1);
+  const hit = [...cues.keys()].map(k => (from + 1 + k) % cues.length).find(k => cues[k].text.toLowerCase().includes(s));
+  if (hit === undefined) return;
+  e.target.dataset.at = hit; setFollow(false); scrollToCue(hit, true);
+};
+$('#search').oninput = e => { delete e.target.dataset.at; };
+$('#own').onkeydown = e => { if (e.key === 'Enter') { ask(e.target.value, curIdx, fmt(now())); e.target.value = ''; } };
+$('#cues').onclick = e => { const t = e.target.closest('.t'); if (t) setTime(cues[+t.parentElement.dataset.i].start); };
+$('#cues').addEventListener('wheel', () => setFollow(false), { passive: true });
+$('#cues').addEventListener('touchmove', () => setFollow(false), { passive: true });
+$('#qs').onclick = e => { const q = e.target.closest('.q'); if (q && +q.dataset.i >= 0) { setFollow(false); scrollToCue(+q.dataset.i, true); } };
+$('#askbtn').addEventListener('mousedown', e => { e.preventDefault(); askSelection(); });
+document.addEventListener('mouseup', () => setTimeout(() => {
+  const sel = getSelection(), b = $('#askbtn');
+  if (!hasSel() || !$('#cues').contains(sel.anchorNode)) { b.style.display = 'none'; return; }
+  const r = sel.getRangeAt(0).getBoundingClientRect();
+  b.style.left = r.left + 'px'; b.style.top = (r.bottom + 6) + 'px'; b.style.display = 'block';
+}));
+document.addEventListener('keydown', e => {
+  if (e.target.closest?.('input, select')) return;
+  if (e.key === ' ') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); setTime(now() - 2); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); setTime(now() + 2); }
+  else if (e.key === 'Enter' && hasSel()) { e.preventDefault(); askSelection(); }
+});
+
+(async () => {
+  const eps = await api('/api/episodes');
+  $('#ep').innerHTML = eps.map(x => `<option>${esc(x)}</option>`).join('');
+  const want = new URLSearchParams(location.search).get('ep') || localStorage.getItem('ep');
+  const first = eps.includes(want) ? want : eps[eps.length - 1];
+  if (first) { $('#ep').value = first; load(first); } else $('#cues').textContent = L.none;
+  setInterval(tick, 250);
+  setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>

@@ -44,6 +44,7 @@ Start a new agent session afterwards: skills are loaded at start. Update this re
 | Choose something to buy, check a sale | "I want an air fryer under €200 for two people. Which one, and is the Black Friday price real?" | compare-buy |
 | Watch a price | "Watch the price of this projector, check mornings and evenings" | compare-buy |
 | Groceries on the shopping list | "Put everything for a bolognese for 4 on Bring" | bring |
+| Learn words from a series | "We're watching Dark episode 1 in German, I'll highlight words" | subtitle-reader |
 | Find a doctor | "I need a dermatologist for a mole check" | find-doctor |
 | Free up disk space | "My Mac is almost full, what can go?" | disk-space-cleanup |
 | A logo or icon | "Make a logo for my coaching practice" | logo-design |
@@ -58,6 +59,10 @@ What to expect:
   history where one exists, so a fake discount usually shows; without history it says so. A price watch runs only while your
   computer (or the agent's scheduler) is on, and the agent tells you if it could not set one up.
 - **bring** turns a recipe into list items with German catalogue names, so they get their icons.
+- **subtitle-reader** finds the subtitles and opens a page on your computer; the video plays
+  wherever you like. Click a line's time once to sync, highlight what you don't know, and the
+  answer appears on the page in a few seconds and goes into your vocabulary file. Needs Node
+  (`brew install node`). Expect about 10 minutes of video per half hour if you ask a lot.
 - **find-doctor** asks once for your insurance fund (ÖGK, SVS…), district and languages. It shows
   the strongest Kassa doctor and Wahlarzt it found, with the cost difference, and saves a file
   only if you want one. Chest pain, breathing trouble, stroke signs: call 144, not an agent;

@@ -26,6 +26,9 @@ for name in "$@"; do
   if [ "$name" = bring ] && ! command -v uv >/dev/null; then
     echo "note      bring needs uv: brew install uv"
   fi
+  if [ "$name" = subtitle-reader ] && ! command -v node >/dev/null; then
+    echo "note      subtitle-reader needs Node: brew install node"
+  fi
 done
 [ $status -eq 0 ] && echo "Done. Start a new Claude/Codex session to pick the skills up."
 exit $status

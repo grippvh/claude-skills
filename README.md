@@ -12,6 +12,7 @@ someone else finds them useful too, that would be fun.
 | [`find-doctor`](find-doctor/SKILL.md) | Shortlist doctors in Austria via docfinder.at | Hard constraints filter, preferences only weigh (a stronger doctor two districts away still shows up); the strongest Kassa doctor and Wahlarzt found are compared side by side with the cost difference; claims are tied to the pages they came from. |
 | [`disk-space-cleanup`](disk-space-cleanup/SKILL.md) | Free disk space on macOS, Windows or Linux, for anyone from a non-technical user to a developer | Read-only audit first, every decision recorded before the first delete, the owning app's own cleanup over `rm -rf`, admin commands run by the user. |
 | [`bring`](bring/SKILL.md) | Read and edit Bring! shopping lists | A small CLI around the unofficial API, run by `uv` with inline dependencies; credentials come from environment variables or the macOS Keychain, never from the chat. |
+| [`subtitle-reader`](subtitle-reader/SKILL.md) | Learn words from a film or series while watching it: subtitles on a local page that follows the playback, highlight a word, get the answer there, and it lands in a vocabulary file | The video stays on the TV, the page only keeps time, so it works with any player. Subtitles come from OpenSubtitles, and a fuzzy title search is checked against the actual title before anything is downloaded. Questions go through a file queue, so the same flow works in Claude Code (Monitor) and Codex (a blocking `wait`). |
 
 ## Install
 
@@ -29,13 +30,14 @@ conflict instead. Start a new agent session afterwards.
 
 Each skill is a folder with a `SKILL.md`: the frontmatter `description` decides when the agent
 loads it, the body holds the steps, and `references/` holds material the agent opens only when a
-step needs it. Scripts carry their dependencies inline (`uv run --script`), so there is no install
-step beyond `uv` (the first run downloads the dependencies).
+step needs it. Python scripts carry their dependencies inline (`uv run --script`), so there is no install
+step beyond `uv` (the first run downloads the dependencies); the Node script uses only the standard library.
 
 ## Tests
 
 ```bash
 bring/scripts/test_bring.py     # bring.py helpers; no account, offline once uv has cached bring-api
+node --test subtitle-reader/scripts/test_reader.mjs  # reader.mjs: parsing, title matching, server API, wait; offline
 tests/test_install.sh           # install.sh in a throwaway HOME: fresh, rerun, conflict, bad names
 ```
 

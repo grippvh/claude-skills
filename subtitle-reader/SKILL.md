@@ -38,6 +38,8 @@ Subtitles are copyrighted: never commit them.
 
 ## 3. Where things live
 
+If the project's README or AGENTS.md says how it uses this skill (data folder, vocabulary file and its headings, answer language, commit rules), follow that over the defaults below.
+
 - **`$D`, the data folder**: subtitles, `queue.jsonl` (questions), `answers/<id>.md`. If the current project already keeps subtitles somewhere (a folder of `.srt` files, or a mention in its README/AGENTS), use that. Otherwise `~/subtitle-reader`. Inside a git repo, make sure `$D` is in `.gitignore`.
 - **The vocabulary file**: if the project has one (look for `words.md`, `vocabulary`, `словарь`, `Wortschatz` and its README), append there in its format and follow its commit rules. Otherwise create `$D/words-<code>.md` (`words-ger.md`) starting with `# Vocabulary` in the user's language, and tell the user the path once.
 
@@ -66,6 +68,8 @@ They wait with the video paused, so answer within a minute. Write `$D/answers/<i
 4. Idioms, references and wordplay explained.
 
 A highlighted long line: break down every word a B1–C1 learner might not know. Don't pad.
+
+A word or line typed in chat instead of on the page: `grep -i` the subtitle file for it to get the time and the neighbouring lines, answer in chat, and add the vocabulary entries the same way.
 
 Then add to the vocabulary file one entry per word or expression you explained (a whole line gives several), written in the user's language like the answer: `- **MM:SS · word** — gloss. <how it is built>. *Example from the line* — translation.` Put them under `## <Title> S01E01 · YYYY-MM-DD`; start a new heading when the episode or the day changes. Commit and push if the project's rules say so. In chat, one short line per answer is enough — they read on the page.
 
